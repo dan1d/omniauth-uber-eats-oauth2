@@ -38,6 +38,26 @@ module OmniAuth
 
       option :sandbox, false
 
+      # Sandbox/production URL switching.
+      # When sandbox: true, all URLs point to Uber's sandbox environment.
+      SANDBOX_URLS = {
+        site: 'https://test-api.uber.com',
+        authorize_url: 'https://sandbox-login.uber.com/oauth/v2/authorize',
+        token_url: 'https://sandbox-login.uber.com/oauth/v2/token'
+      }.freeze
+
+      PRODUCTION_URLS = {
+        site: 'https://api.uber.com',
+        authorize_url: 'https://auth.uber.com/oauth/v2/authorize',
+        token_url: 'https://auth.uber.com/oauth/v2/token'
+      }.freeze
+
+      def setup_phase
+        super
+        urls = options.sandbox ? SANDBOX_URLS : PRODUCTION_URLS
+        options.client_options.merge!(urls)
+      end
+
       # Override to strip query params from callback_url for redirect_uri matching.
       def build_access_token
         redirect_uri = callback_url.sub(/\?.*/, '')
