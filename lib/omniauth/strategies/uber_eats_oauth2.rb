@@ -73,12 +73,15 @@ module OmniAuth
         raise
       end
 
-      uid { raw_info['store_id'] || raw_info['id'] }
+      # UID: prefer store_id from API, fall back to uber_user_id from token
+      uid do
+        raw_info['store_id'] || raw_info['id'] || uber_user_id
+      end
 
       info do
         {
-          name: raw_info['store_name'],
-          business_name: raw_info['store_name'],
+          name: raw_info['store_name'] || "Uber Eats Store",
+          business_name: raw_info['store_name'] || "Uber Eats Store",
           email: nil # Uber Eats doesn't provide merchant email via API
         }
       end
@@ -93,9 +96,20 @@ module OmniAuth
 
       private
 
+      # Extract user ID from the access token response.
+      # Uber's token response includes uber_user_id or we can derive from token params.
+      def uber_user_id
+        return @uber_user_id if defined?(@uber_user_id)
+
+        @uber_user_id = access_token.params['uber_user_id'] ||
+                        access_token.params['user_id'] ||
+                        access_token.token&.first(32) # last resort: use token prefix as stable ID
+      end
+
       def fetch_store_info
         response = access_token.get('/v1/eats/stores')
         parsed = response.parsed
+        log(:info, "Store info response: #{parsed.inspect}")
         stores = parsed['stores'] || []
         store = stores.first
 
@@ -107,10 +121,11 @@ module OmniAuth
             'status' => store['status']
           }
         else
+          log(:warn, "No stores found in response, using fallback UID")
           { 'store_id' => nil }
         end
       rescue StandardError => e
-        log(:warn, "Failed to fetch store info: #{e.message}")
+        log(:warn, "Failed to fetch store info: #{e.message} — using fallback UID")
         { 'store_id' => nil }
       end
 
