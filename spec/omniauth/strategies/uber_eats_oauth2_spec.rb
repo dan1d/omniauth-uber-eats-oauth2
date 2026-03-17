@@ -44,6 +44,40 @@ RSpec.describe OmniAuth::Strategies::UberEatsOauth2 do
     end
   end
 
+  describe 'sandbox mode (sandbox: true)' do
+    let(:sandbox_strategy) { described_class.new(app, 'client_id', 'client_secret', sandbox: true) }
+
+    before { sandbox_strategy.setup_phase }
+
+    it 'uses auth.uber.com for token URL (not sandbox-login.uber.com)' do
+      expect(sandbox_strategy.options.client_options[:token_url]).to eq 'https://auth.uber.com/oauth/v2/token'
+    end
+
+    it 'uses auth.uber.com for authorize URL (not sandbox-login.uber.com)' do
+      expect(sandbox_strategy.options.client_options[:authorize_url]).to eq 'https://auth.uber.com/oauth/v2/authorize'
+    end
+
+    it 'uses sandbox-api.uber.com as site' do
+      expect(sandbox_strategy.options.client_options[:site]).to eq 'https://sandbox-api.uber.com'
+    end
+  end
+
+  describe 'production mode (sandbox: false)' do
+    before { strategy.setup_phase }
+
+    it 'uses auth.uber.com for token URL' do
+      expect(strategy.options.client_options[:token_url]).to eq 'https://auth.uber.com/oauth/v2/token'
+    end
+
+    it 'uses auth.uber.com for authorize URL' do
+      expect(strategy.options.client_options[:authorize_url]).to eq 'https://auth.uber.com/oauth/v2/authorize'
+    end
+
+    it 'uses api.uber.com as site' do
+      expect(strategy.options.client_options[:site]).to eq 'https://api.uber.com'
+    end
+  end
+
   describe 'uid, info, extra' do
     let(:access_token) { instance_double(OAuth2::AccessToken) }
     let(:parsed_data) do

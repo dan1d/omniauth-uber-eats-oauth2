@@ -39,11 +39,12 @@ module OmniAuth
       option :sandbox, false
 
       # Sandbox/production URL switching.
-      # When sandbox: true, all URLs point to Uber's sandbox environment.
+      # OAuth always uses auth.uber.com regardless of environment.
+      # Only the API site differs: sandbox-api.uber.com vs api.uber.com.
       SANDBOX_URLS = {
-        site: 'https://test-api.uber.com',
-        authorize_url: 'https://sandbox-login.uber.com/oauth/v2/authorize',
-        token_url: 'https://sandbox-login.uber.com/oauth/v2/token'
+        site: 'https://sandbox-api.uber.com',
+        authorize_url: 'https://auth.uber.com/oauth/v2/authorize',
+        token_url: 'https://auth.uber.com/oauth/v2/token'
       }.freeze
 
       PRODUCTION_URLS = {
@@ -73,15 +74,15 @@ module OmniAuth
         raise
       end
 
-      # UID: prefer store_id from API, fall back to uber_user_id from token
+      # UID: store_id from the stores API. Returns nil when no store found.
       uid do
-        raw_info['store_id'] || raw_info['id'] || uber_user_id
+        raw_info['store_id'] || raw_info['id']
       end
 
       info do
         {
-          name: raw_info['store_name'] || "Uber Eats Store",
-          business_name: raw_info['store_name'] || "Uber Eats Store",
+          name: raw_info['store_name'],
+          business_name: raw_info['store_name'],
           email: nil # Uber Eats doesn't provide merchant email via API
         }
       end
@@ -95,16 +96,6 @@ module OmniAuth
       end
 
       private
-
-      # Extract user ID from the access token response.
-      # Uber's token response includes uber_user_id or we can derive from token params.
-      def uber_user_id
-        return @uber_user_id if defined?(@uber_user_id)
-
-        @uber_user_id = access_token.params['uber_user_id'] ||
-                        access_token.params['user_id'] ||
-                        access_token.token&.first(32) # last resort: use token prefix as stable ID
-      end
 
       def fetch_store_info
         response = access_token.get('/v1/eats/stores')
